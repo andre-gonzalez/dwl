@@ -160,16 +160,29 @@ keyboardenter(struct wlr_surface *s, const uint32_t *pressed, size_t n,
 void
 userinput(struct wlr_surface *s)
 {
+	struct wlr_data_source *sel = seat->selection_source;
+	struct wlr_primary_selection_source *psel = seat->primary_selection_source;
 	ClientAccess *a;
 
 	if (!s || !(a = getaccess(wl_resource_get_client(s->resource))) || a->input)
 		return;
 	a->input = 1;
-	if (s != seat->keyboard_state.focused_surface)
+	if (a->access & AccClipboard || !seat->keyboard_state.focused_client
+			|| seat->keyboard_state.focused_client->client
+			!= wl_resource_get_client(s->resource))
 		return;
-	/* the client gets the selection when it gets the focus */
-	wlr_seat_keyboard_notify_clear_focus(seat);
-	client_notify_enter(s, wlr_seat_get_keyboard(seat));
+	/* Set the same selections again, which sends them to the focused client. A new
+	 * focus would send them too, but some clients (menus) exit when they lose it. */
+	if (sel) {
+		wl_list_remove(&seat->WLR_PRIVATE.selection_source_destroy.link);
+		seat->selection_source = NULL;
+		wlr_seat_set_selection(seat, sel, seat->selection_serial);
+	}
+	if (psel) {
+		wl_list_remove(&seat->WLR_PRIVATE.primary_selection_source_destroy.link);
+		seat->primary_selection_source = NULL;
+		wlr_seat_set_primary_selection(seat, psel, seat->primary_selection_serial);
+	}
 }
 
 /* Change a selection without a message to a focused client that may not see it */
