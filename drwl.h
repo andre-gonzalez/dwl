@@ -33,7 +33,7 @@
 #include <fcft/fcft.h>
 #include <pixman-1/pixman.h>
 
-enum { ColFg, ColBg, ColBorder }; /* colorscheme index */
+enum { ColFg, ColBg, ColBorder, ColFloat }; /* colorscheme index */
 
 typedef struct fcft_font Fnt;
 typedef pixman_image_t Img;

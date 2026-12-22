@@ -1,0 +1,7 @@
+#include "vanitygaps.c"
+#include "centeredmaster.c"
+#include "border.c"
+#include "holdbar.c"
+#include "status.c"
+#include "tagallmon.c"
+#include "ultrawide.c"
