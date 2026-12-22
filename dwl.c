@@ -17,6 +17,7 @@
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -3231,6 +3232,7 @@ spawn(const Arg *arg)
 pid_t
 spawncmd(const Cmd *cmd, int out)
 {
+	sigset_t mask;
 	pid_t pid;
 
 	reap();
@@ -3241,8 +3243,11 @@ spawncmd(const Cmd *cmd, int out)
 		open("/dev/null", O_RDWR);
 		dup2(out, STDOUT_FILENO);
 		setsid();
+		sigemptyset(&mask); /* dwl blocks SIGCHLD */
+		sigprocmask(SIG_SETMASK, &mask, NULL);
 		execvp(cmd->argv[0], (char **)cmd->argv);
-		die("dwl: execvp %s failed:", cmd->argv[0]);
+		fprintf(stderr, "dwl: execvp %s failed: %s\n", cmd->argv[0], strerror(errno));
+		_exit(127); /* exit() would run the exit handlers of the renderer */
 	}
 	if (pid > 0)
 		grant(pid, cmd->access);

@@ -233,27 +233,34 @@ grant(pid_t sid, unsigned int access)
 	grants = g;
 }
 
-/* Forget the exited children that have no other process in their session */
+/* Collect the processes that exited: the children of dwl, and the orphans of
+ * their sessions (dwl is the subreaper). The leader of a session that has other
+ * processes stays a zombie. So no new process can get its pid, and with it the
+ * access. A process that a scan misses loses the access; it never gets more. */
 void
 reap(void)
 {
 	Grant *g, **p;
 	DIR *proc;
 	struct dirent *e;
-	siginfo_t info;
+	siginfo_t info = {0};
 	pid_t pid, sid;
-	int exited = 0;
 
+	if (waitid(P_ALL, 0, &info, WEXITED|WNOHANG|WNOWAIT) < 0 || !info.si_pid)
+		return;
 	for (g = grants; g; g = g->next) {
 		info.si_pid = 0;
 		waitid(P_PID, (id_t)g->sid, &info, WEXITED|WNOHANG|WNOWAIT);
 		g->busy = !info.si_pid;
-		exited |= !g->busy;
 	}
-	if (!exited || !(proc = opendir("/proc")))
+	if (!(proc = opendir("/proc")))
 		return;
 	while ((e = readdir(proc))) {
-		if ((pid = atoi(e->d_name)) <= 0 || (sid = getsid(pid)) == pid)
+		if ((pid = atoi(e->d_name)) <= 0)
+			continue;
+		for (g = grants; g && g->sid != pid; g = g->next);
+		sid = getsid(pid);
+		if (g || waitpid(pid, NULL, WNOHANG) == pid)
 			continue;
 		for (g = grants; g; g = g->next)
 			if (g->sid == sid)
@@ -271,6 +278,13 @@ reap(void)
 	}
 }
 
+static int
+childexited(int signo, void *data)
+{
+	reap();
+	return 0;
+}
+
 /* Stop everything that dwl started */
 void
 stopchildren(void)
@@ -284,6 +298,10 @@ stopchildren(void)
 void
 setupaccess(void)
 {
+	/* This blocks SIGCHLD, so it must come before the threads of the renderer */
+	prctl(PR_SET_CHILD_SUBREAPER, 1);
+	wl_event_loop_add_signal(event_loop, SIGCHLD, childexited, NULL);
+
 	wl_display_add_client_created_listener(dpy, &client_created);
 	wl_display_set_global_filter(dpy, globalfilter, NULL);
 }
