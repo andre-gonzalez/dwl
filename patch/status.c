@@ -1,6 +1,7 @@
-/* The bar runs statuscmd (dwmblocks) and shows each line that it writes.
+/* The bar runs statuscmd (dwmblocks -0) and shows each text that it writes. A
+ * zero byte ends a text.
  *
- * A byte below ' ' in the line starts a block and is its signal number. A click
+ * A byte below ' ' in the text starts a block and is its signal number. A click
  * on a block sends SIGRTMIN + that number with the mouse button as value. */
 static char rawstext[1024]; /* with the signal bytes */
 static char statusbuf[1024];
@@ -28,8 +29,8 @@ startstatus(void)
 int
 statusin(int fd, unsigned int mask, void *data)
 {
-	char *line, *end, *in, *out;
-	ssize_t n = read(fd, statusbuf + statuslen, sizeof(statusbuf) - 1 - statuslen);
+	char *text, *end, *in, *out;
+	ssize_t n = read(fd, statusbuf + statuslen, sizeof(statusbuf) - statuslen);
 
 	if (n < 0 && (errno == EAGAIN || errno == EINTR))
 		return 0;
@@ -45,19 +46,18 @@ statusin(int fd, unsigned int mask, void *data)
 	}
 
 	statuslen += (size_t)n;
-	statusbuf[statuslen] = '\0';
-	if (!(end = strrchr(statusbuf, '\n'))) {
-		if (statuslen == sizeof(statusbuf) - 1)
+	if (!(end = memrchr(statusbuf, '\0', statuslen))) {
+		if (statuslen == sizeof(statusbuf))
 			statuslen = 0; /* too long, drop it */
 		return 0;
 	}
 
-	/* Show the last complete line, keep what follows it */
-	*end = '\0';
-	line = (line = strrchr(statusbuf, '\n')) ? line + 1 : statusbuf;
-	memcpy(rawstext, line, strlen(line) + 1);
+	/* Show the last complete text, keep what follows it */
+	text = memrchr(statusbuf, '\0', (size_t)(end - statusbuf));
+	text = text ? text + 1 : statusbuf;
+	memcpy(rawstext, text, strlen(text) + 1);
 	statuslen -= (size_t)(end + 1 - statusbuf);
-	memmove(statusbuf, end + 1, statuslen + 1);
+	memmove(statusbuf, end + 1, statuslen);
 
 	for (in = rawstext, out = stext; *in; in++)
 		if ((unsigned char)*in >= ' ')

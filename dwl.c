@@ -1,7 +1,6 @@
 /*
  * See LICENSE file for copyright and license details.
  */
-#include <asm/socket.h> /* SO_PEERPIDFD */
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>

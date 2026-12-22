@@ -186,7 +186,7 @@ static const xkb_keysym_t holdkey = XKB_KEY_Super_L;
 
 /* This program writes the status text to its standard output. A click on a block
  * can open a menu */
-static const Cmd statuscmd = { AccMenu, (const char *const[]){ "dwmblocks", "-d", NULL } };
+static const Cmd statuscmd = { AccMenu, (const char *const[]){ "dwmblocks", "-0", NULL } };
 
 #define LOCK "$HOME/.scripts/lock"
 
