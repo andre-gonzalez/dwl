@@ -191,8 +191,8 @@ static const xkb_keysym_t holdkey = XKB_KEY_Super_L;
 #define SHCMD(cmd) ACCMD(0, cmd)
 
 /* This program writes the status text to its standard output. A click on a block
- * can open a menu */
-static const Cmd statuscmd = { AccMenu, (const char *const[]){ "dwmblocks", "-0", NULL } };
+ * can open a menu, and the date block copies the date */
+static const Cmd statuscmd = { AccMenu|AccClipboard, (const char *const[]){ "dwmblocks", "-0", NULL } };
 
 #define LOCK "$HOME/.scripts/lock"
 
@@ -220,10 +220,10 @@ static const Cmd startcmds[] = {
 };
 
 /* Change a value and show it in the bar for two seconds. SIG is the signal of the block */
-#define SHOW(cmd, file, sig) SHCMD(cmd "; touch " file "; ( sleep 2 && rm -f " file " && pkill -" sig " -x dwmblocks ) & pkill -" sig " -x dwmblocks")
+#define SHOW(cmd, file, sig) SHCMD(cmd "; touch " file "; ( sleep 2 && rm -f " file " && kill -" sig " $(pidof dwmblocks) ) & kill -" sig " $(pidof dwmblocks)")
 #define BACKLIGHT(value) SHOW("brightnessctl set " value, "/tmp/dwm_backlight_show", "45")
 #define VOLUME(value)    SHOW("pactl set-sink-volume @DEFAULT_SINK@ " value, "/tmp/dwm_volume_show", "44")
-#define MUTE             SHCMD("pactl set-sink-mute @DEFAULT_SINK@ toggle; pkill -44 -x dwmblocks")
+#define MUTE             SHCMD("pactl set-sink-mute @DEFAULT_SINK@ toggle; kill -44 $(pidof dwmblocks)")
 
 static const Key keys[] = {
 	/* modifier                  key                  function          argument */
