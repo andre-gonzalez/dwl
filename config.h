@@ -135,6 +135,12 @@ LIBINPUT_CONFIG_SCROLL_ON_BUTTON_DOWN
 */
 static const enum libinput_config_scroll_method scroll_method = LIBINPUT_CONFIG_SCROLL_2FG;
 
+/* These devices scroll with the ball while the button is down, and not with
+ * scroll_method. `libinput list-devices` shows the names. */
+static const ScrollRule scrollrules[] = {
+	{ "Kensington Expert Wireless TB Mouse", BTN_RIGHT },
+};
+
 /* You can choose between:
 LIBINPUT_CONFIG_CLICK_METHOD_NONE
 LIBINPUT_CONFIG_CLICK_METHOD_BUTTON_AREAS
@@ -190,22 +196,27 @@ static const Cmd statuscmd = { AccMenu, (const char *const[]){ "dwmblocks", "-0"
 
 #define LOCK "$HOME/.scripts/lock"
 
+/* A program that starts again when it stops. The other programs do not */
+#define KEEP(cmd) SH("while :; do " cmd "; sleep 2; done")
+
 /* dwl starts these commands, in this order, and stops them when it exits */
 static const Cmd startcmds[] = {
 	/* starts graphical-session.target and gives WAYLAND_DISPLAY to systemd and D-Bus */
 	{ 0,                      SH("exec wayland-session-start") },
-	{ AccMenu,                SH("exec dunst") },
+	{ AccMenu,                KEEP("dunst") },
 	{ AccMenu,                SH("exec $HOME/.scripts/random-wallpaper.sh") },
-	{ AccOutput,              SH("exec kanshi") },
+	{ AccOutput,              KEEP("kanshi") },
 	{ AccOutput,              SH("exec gammastep -l 0:0") },
-	{ AccClipboard,           SH("exec wl-paste --watch cliphist store") },
-	{ AccIdle|AccLock,        SH("exec $HOME/.scripts/idle-lock") },
-	{ AccScreen|AccMenu,      SH("exec xdg-desktop-portal-wlr") },
-	{ AccInput|AccClipboard,  SH("exec voxtype daemon") },
+	{ AccClipboard,           KEEP("wl-paste --watch cliphist store") },
+	{ AccIdle|AccLock|AccOutput, KEEP("$HOME/.scripts/idle-lock") },
+	{ AccScreen|AccMenu,      KEEP("xdg-desktop-portal-wlr") },
+	{ AccInput|AccClipboard,  KEEP("voxtype daemon") },
 	{ 0,                      SH("exec opensnitch-ui") },
 	{ 0,                      SH("exec lxpolkit") },
 	{ 0,                      SH("exec crash-notify") },
 	{ 0,                      SH("exec playerctld") },
+	{ 0,                      SH("rfkill unblock all") },
+	{ AccMenu,                SH("exec $HOME/.scripts/profile-selector") },
 };
 
 /* Change a value and show it in the bar for two seconds. SIG is the signal of the block */
@@ -234,6 +245,9 @@ static const Key keys[] = {
 	{ MODKEY|SHIFT,              XKB_KEY_d,           spawn,            SHCMD("dunstctl close-all") },
 	{ MODKEY,                    XKB_KEY_v,           spawn,            ACCMD(AccClipboard|AccInput, "neovim-anywhere.sh") },
 	{ MODKEY,                    XKB_KEY_semicolon,   spawn,            ACCMD(AccClipboard|AccInput, "$HOME/.local/bin/whispering-reply") },
+	{ CTRL|SHIFT,                XKB_KEY_semicolon,   spawn,            SHCMD("$HOME/.local/bin/dictate toggle") },
+	{ CTRL|SHIFT,                XKB_KEY_q,           spawn,            SHCMD("$HOME/.local/bin/dictate cancel") },
+	{ CTRL|SHIFT,                XKB_KEY_x,           spawn,            ACCMD(AccMenu, "$HOME/.local/bin/dictate prompt") },
 	{ MODKEY,                    XKB_KEY_F2,          spawn,            BACKLIGHT("5%-") },
 	{ MODKEY,                    XKB_KEY_F3,          spawn,            BACKLIGHT("+5%") },
 	{ MODKEY|SHIFT,              XKB_KEY_F2,          spawn,            BACKLIGHT("1%-") },

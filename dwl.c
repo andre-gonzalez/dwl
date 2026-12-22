@@ -305,6 +305,12 @@ typedef struct {
 	struct wl_listener destroy;
 } PointerConstraint;
 
+/* A pointer device that scrolls with its movement while a button is down */
+typedef struct {
+	const char *name;
+	uint32_t button;
+} ScrollRule;
+
 typedef struct {
 	const char *id;
 	const char *title;
@@ -1524,6 +1530,8 @@ void
 createpointer(struct wlr_pointer *pointer)
 {
 	struct libinput_device *device;
+	const ScrollRule *r;
+
 	if (wlr_input_device_is_libinput(&pointer->base)
 			&& (device = wlr_libinput_get_device_handle(&pointer->base))) {
 
@@ -1548,6 +1556,14 @@ createpointer(struct wlr_pointer *pointer)
 
 		if (libinput_device_config_scroll_get_methods(device) != LIBINPUT_CONFIG_SCROLL_NO_SCROLL)
 			libinput_device_config_scroll_set_method(device, scroll_method);
+
+		for (r = scrollrules; r < END(scrollrules); r++) {
+			if (pointer->base.name && strstr(pointer->base.name, r->name)) {
+				libinput_device_config_scroll_set_method(device,
+						LIBINPUT_CONFIG_SCROLL_ON_BUTTON_DOWN);
+				libinput_device_config_scroll_set_button(device, r->button);
+			}
+		}
 
 		if (libinput_device_config_click_get_methods(device) != LIBINPUT_CONFIG_CLICK_METHOD_NONE)
 			libinput_device_config_click_set_method(device, click_method);
