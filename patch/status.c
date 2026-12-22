@@ -16,7 +16,7 @@ startstatus(void)
 		die("pipe:");
 	fcntl(fds[0], F_SETFD, FD_CLOEXEC);
 	fcntl(fds[1], F_SETFD, FD_CLOEXEC);
-	if ((statuspid = spawncmd(statuscmd, fds[1])) < 0)
+	if ((statuspid = spawncmd(&statuscmd, fds[1])) < 0)
 		die("fork:");
 	close(fds[1]);
 	statuslen = 0;

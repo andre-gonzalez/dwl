@@ -315,7 +315,7 @@ client_notify_enter(struct wlr_surface *s, struct wlr_keyboard *kb)
 	uint32_t filtered[WLR_KEYBOARD_KEYS_CAP];
 	size_t size = 0;
 	if (!kb) {
-		wlr_seat_keyboard_notify_enter(seat, s, NULL, 0, NULL);
+		keyboardenter(s, NULL, 0, NULL);
 		return;
 	}
 	for (size_t i = 0; i < kb->num_keycodes; i++) {
@@ -323,7 +323,7 @@ client_notify_enter(struct wlr_surface *s, struct wlr_keyboard *kb)
 		if (!consumed[key])
 			filtered[size++] = key;
 	}
-	wlr_seat_keyboard_notify_enter(seat, s, filtered, size, &kb->modifiers);
+	keyboardenter(s, filtered, size, &kb->modifiers);
 }
 
 static inline void

@@ -1,3 +1,4 @@
+#include "access.c"
 #include "vanitygaps.c"
 #include "centeredmaster.c"
 #include "border.c"

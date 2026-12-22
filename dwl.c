@@ -1,6 +1,8 @@
 /*
  * See LICENSE file for copyright and license details.
  */
+#include <asm/socket.h> /* SO_PEERPIDFD */
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <getopt.h>
@@ -9,12 +11,14 @@
 #include <libdrm/drm_fourcc.h>
 #include <linux/input-event-codes.h>
 #include <math.h>
+#include <poll.h>
 #include <scenefx/render/fx_renderer/fx_renderer.h>
 #include <scenefx/types/fx/clipped_region.h>
 #include <scenefx/types/wlr_scene.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/socket.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -119,6 +123,23 @@ typedef struct {
 	void (*func)(const Arg *);
 	const Arg arg;
 } Axis;
+
+/* What a command may do that other programs may not, see patch/access.c */
+enum {
+	AccMenu      = 1 << 0, /* draw menus, bars and wallpapers over or under the windows */
+	AccScreen    = 1 << 1, /* capture the screen, list the windows */
+	AccClipboard = 1 << 2, /* read and write the clipboard without focus */
+	AccInput     = 1 << 3, /* inject keys and pointer events */
+	AccLock      = 1 << 4, /* lock the session */
+	AccOutput    = 1 << 5, /* change modes, gamma and power of monitors */
+	AccIdle      = 1 << 6, /* know when the user is idle */
+	AccAll       = (1 << 7) - 1,
+};
+
+typedef struct {
+	unsigned int access;
+	const char *const *argv;
+} Cmd;
 
 typedef struct {
 	unsigned int click;
@@ -405,7 +426,7 @@ static void setpsel(struct wl_listener *listener, void *data);
 static void setsel(struct wl_listener *listener, void *data);
 static void setup(void);
 static void spawn(const Arg *arg);
-static pid_t spawncmd(const char *const *argv, int out);
+static pid_t spawncmd(const Cmd *cmd, int out);
 static void startdrag(struct wl_listener *listener, void *data);
 static void tag(const Arg *arg);
 static void tagmon(const Arg *arg);
@@ -432,7 +453,6 @@ static void xytonode(double x, double y, struct wlr_surface **psurface,
 static void zoom(const Arg *arg);
 
 /* variables */
-static pid_t child_pid = -1;
 static int locked;
 static void *exclusive_focus;
 static Client *focused_client;
@@ -952,6 +972,8 @@ buttonpress(struct wl_listener *listener, void *data)
 	}
 	/* If the event wasn't handled by the compositor, notify the client with
 	 * pointer focus that a button press has occurred */
+	if (event->state == WL_POINTER_BUTTON_STATE_PRESSED)
+		userinput(seat->pointer_state.focused_surface);
 	wlr_seat_pointer_notify_button(seat,
 			event->time_msec, event->button, event->state);
 }
@@ -1015,10 +1037,7 @@ cleanup(void)
 	xwayland = NULL;
 #endif
 	wl_display_destroy_clients(dpy);
-	if (child_pid > 0) {
-		kill(-child_pid, SIGTERM);
-		waitpid(child_pid, NULL, 0);
-	}
+	stopchildren();
 	wlr_xcursor_manager_destroy(cursor_mgr);
 
 	destroykeyboardgroup(&kb_group->destroy, NULL);
@@ -1998,9 +2017,7 @@ gpureset(struct wl_listener *listener, void *data)
 void
 handlesig(int signo)
 {
-	if (signo == SIGCHLD)
-		while (waitpid(-1, NULL, WNOHANG) > 0);
-	else if (signo == SIGINT || signo == SIGTERM)
+	if (signo == SIGINT || signo == SIGTERM)
 		quit(NULL);
 }
 
@@ -2113,6 +2130,8 @@ keypress(struct wl_listener *listener, void *data)
 		return; /* Don't pass to the client the release event of a handled key-press */
 	}
 	wlr_seat_set_keyboard(seat, &group->wlr_group->keyboard);
+	if (event->state == WL_KEYBOARD_KEY_STATE_PRESSED)
+		userinput(seat->keyboard_state.focused_surface);
 	/* Pass unhandled keycodes along to the client. */
 	wlr_seat_keyboard_notify_key(seat, event->time_msec,
 			event->keycode, event->state);
@@ -2760,18 +2779,11 @@ run(char *startup_cmd)
 		die("startup: backend_start");
 
 	/* Now that the socket exists and the backend is started, run the startup command */
-	if (startup_cmd) {
-		if ((child_pid = fork()) < 0)
-			die("startup: fork:");
-		if (child_pid == 0) {
-			close(STDIN_FILENO);
-			open("/dev/null", O_RDWR);
-			setsid();
-			execl("/bin/sh", "/bin/sh", "-c", startup_cmd, NULL);
-			die("startup: execl:");
-		}
-	}
+	if (startup_cmd)
+		spawncmd(&(const Cmd){0, (const char *const[]){"/bin/sh", "-c", startup_cmd, NULL}},
+				STDERR_FILENO);
 	startstatus();
+	autostart();
 
 	/* Mark stdout as non-blocking to avoid the startup script
 	 * causing dwl to freeze when a user neither closes stdin
@@ -2936,7 +2948,7 @@ setpsel(struct wl_listener *listener, void *data)
 	 * ignore such requests if they so choose, but in dwl we always honor them
 	 */
 	struct wlr_seat_request_set_primary_selection_event *event = data;
-	wlr_seat_set_primary_selection(seat, event->source, event->serial);
+	setselection(NULL, event->source, 1, event->serial);
 }
 
 void
@@ -2947,13 +2959,13 @@ setsel(struct wl_listener *listener, void *data)
 	 * ignore such requests if they so choose, but in dwl we always honor them
 	 */
 	struct wlr_seat_request_set_selection_event *event = data;
-	wlr_seat_set_selection(seat, event->source, event->serial);
+	setselection(event->source, NULL, 0, event->serial);
 }
 
 void
 setup(void)
 {
-	int drm_fd, i, sig[] = {SIGCHLD, SIGINT, SIGTERM, SIGPIPE};
+	int drm_fd, i, sig[] = {SIGINT, SIGTERM, SIGPIPE};
 	struct sigaction sa = {.sa_flags = SA_RESTART, .sa_handler = handlesig};
 	sigemptyset(&sa.sa_mask);
 
@@ -2966,6 +2978,7 @@ setup(void)
 	 * clients from the Unix socket, managing Wayland globals, and so on. */
 	dpy = wl_display_create();
 	event_loop = wl_display_get_event_loop(dpy);
+	setupaccess();
 
 	/* The backend is a wlroots feature which abstracts the underlying input and
 	 * output hardware. The autocreate option will choose the most suitable
@@ -3201,18 +3214,23 @@ spawn(const Arg *arg)
 }
 
 pid_t
-spawncmd(const char *const *argv, int out)
+spawncmd(const Cmd *cmd, int out)
 {
-	pid_t pid = fork();
+	pid_t pid;
+
+	reap();
+	pid = fork();
 
 	if (pid == 0) {
 		close(STDIN_FILENO);
 		open("/dev/null", O_RDWR);
 		dup2(out, STDOUT_FILENO);
 		setsid();
-		execvp(argv[0], (char **)argv);
-		die("dwl: execvp %s failed:", argv[0]);
+		execvp(cmd->argv[0], (char **)cmd->argv);
+		die("dwl: execvp %s failed:", cmd->argv[0]);
 	}
+	if (pid > 0)
+		grant(pid, cmd->access);
 	return pid;
 }
 

@@ -176,11 +176,37 @@ static const enum libinput_config_tap_button_map button_map = LIBINPUT_CONFIG_TA
 /* a hidden bar shows while this key is down */
 static const xkb_keysym_t holdkey = XKB_KEY_Super_L;
 
-/* helper for spawning shell commands in the pre dwm-5.0 fashion */
-#define SHCMD(cmd) { .v = (const char*[]){ "/bin/sh", "-c", cmd, NULL } }
+/* Commands. A normal command (SHCMD) can only use the protocols that are safe for
+ * every program. ACCMD gives a command the access that it needs, see the Acc
+ * names in dwl.c and patch/access.c. A command with access gives it to all the
+ * programs that it starts, except with `setsid program`. */
+#define SH(cmd) (const char *const[]){ "/bin/sh", "-c", cmd, NULL }
+#define ACCMD(access, cmd) { .v = &(const Cmd){ access, SH(cmd) } }
+#define SHCMD(cmd) ACCMD(0, cmd)
 
-/* This program writes the status text to its standard output */
-static const char *const statuscmd[] = { "dwmblocks", NULL };
+/* This program writes the status text to its standard output. A click on a block
+ * can open a menu */
+static const Cmd statuscmd = { AccMenu, (const char *const[]){ "dwmblocks", "-d", NULL } };
+
+#define LOCK "$HOME/.scripts/lock"
+
+/* dwl starts these commands, in this order, and stops them when it exits */
+static const Cmd startcmds[] = {
+	/* starts graphical-session.target and gives WAYLAND_DISPLAY to systemd and D-Bus */
+	{ 0,                      SH("exec wayland-session-start") },
+	{ AccMenu,                SH("exec dunst") },
+	{ AccMenu,                SH("exec $HOME/.scripts/random-wallpaper.sh") },
+	{ AccOutput,              SH("exec kanshi") },
+	{ AccOutput,              SH("exec gammastep -l 0:0") },
+	{ AccClipboard,           SH("exec wl-paste --watch cliphist store") },
+	{ AccIdle|AccLock,        SH("exec $HOME/.scripts/idle-lock") },
+	{ AccScreen|AccMenu,      SH("exec xdg-desktop-portal-wlr") },
+	{ AccInput|AccClipboard,  SH("exec voxtype daemon") },
+	{ 0,                      SH("exec opensnitch-ui") },
+	{ 0,                      SH("exec lxpolkit") },
+	{ 0,                      SH("exec crash-notify") },
+	{ 0,                      SH("exec playerctld") },
+};
 
 /* Change a value and show it in the bar for two seconds. SIG is the signal of the block */
 #define SHOW(cmd, file, sig) SHCMD(cmd "; touch " file "; ( sleep 2 && rm -f " file " && pkill -" sig " -x dwmblocks ) & pkill -" sig " -x dwmblocks")
@@ -190,23 +216,24 @@ static const char *const statuscmd[] = { "dwmblocks", NULL };
 
 static const Key keys[] = {
 	/* modifier                  key                  function          argument */
-	{ MODKEY,                    XKB_KEY_p,           spawn,            SHCMD("dmenu_run") },
-	{ MODKEY|CTRL,               XKB_KEY_p,           spawn,            SHCMD("$HOME/.scripts/open-file") },
-	{ MODKEY|SHIFT,              XKB_KEY_v,           spawn,            SHCMD("$HOME/.scripts/clipboard-menu") },
-	{ MODKEY|CTRL,               XKB_KEY_v,           spawn,            SHCMD("$HOME/.scripts/copy-to-clipboard.sh") },
-	{ MODKEY,                    XKB_KEY_s,           spawn,            SHCMD("bw-dmenu") },
-	{ MODKEY|SHIFT,              XKB_KEY_s,           spawn,            SHCMD("$HOME/.scripts/screenshot") },
-	{ MODKEY|CTRL,               XKB_KEY_s,           spawn,            SHCMD("$HOME/.scripts/print-to-markdown-note") },
-	{ MODKEY|CTRL,               XKB_KEY_k,           spawn,            SHCMD("$HOME/.scripts/dmenu-kill-processes.sh") },
-	{ MODKEY|SHIFT,              XKB_KEY_l,           spawn,            SHCMD("$HOME/.scripts/lock") },
+	{ MODKEY,                    XKB_KEY_p,           spawn,            ACCMD(AccMenu, "dmenu_run") },
+	{ MODKEY|SHIFT,              XKB_KEY_p,           spawn,            ACCMD(AccAll, "$HOME/.scripts/run-script") },
+	{ MODKEY|CTRL,               XKB_KEY_p,           spawn,            ACCMD(AccMenu, "$HOME/.scripts/open-file") },
+	{ MODKEY|SHIFT,              XKB_KEY_v,           spawn,            ACCMD(AccMenu|AccClipboard, "$HOME/.scripts/clipboard-menu") },
+	{ MODKEY|CTRL,               XKB_KEY_v,           spawn,            ACCMD(AccMenu|AccClipboard, "$HOME/.scripts/copy-to-clipboard.sh") },
+	{ MODKEY,                    XKB_KEY_s,           spawn,            ACCMD(AccMenu|AccClipboard, "bw-dmenu") },
+	{ MODKEY|SHIFT,              XKB_KEY_s,           spawn,            ACCMD(AccMenu|AccScreen|AccClipboard, "$HOME/.scripts/screenshot") },
+	{ MODKEY|CTRL,               XKB_KEY_s,           spawn,            ACCMD(AccMenu|AccScreen|AccClipboard, "$HOME/.scripts/print-to-markdown-note") },
+	{ MODKEY|CTRL,               XKB_KEY_k,           spawn,            ACCMD(AccMenu, "$HOME/.scripts/dmenu-kill-processes.sh") },
+	{ MODKEY|SHIFT,              XKB_KEY_l,           spawn,            ACCMD(AccLock, LOCK) },
 	{ MODKEY|SHIFT,              XKB_KEY_Return,      spawn,            SHCMD("foot tmux new-session \\; set -g status off") },
 	{ MODKEY,                    XKB_KEY_w,           spawn,            SHCMD("$HOME/.scripts/web-pessoal") },
 	{ MODKEY|SHIFT,              XKB_KEY_w,           spawn,            SHCMD("$HOME/.scripts/web-uberall") },
-	{ MODKEY|CTRL,               XKB_KEY_w,           spawn,            SHCMD("$HOME/.scripts/add-bookmark") },
+	{ MODKEY|CTRL,               XKB_KEY_w,           spawn,            ACCMD(AccMenu|AccClipboard, "$HOME/.scripts/add-bookmark") },
 	{ MODKEY|SHIFT,              XKB_KEY_n,           spawn,            SHCMD("obsidian") },
 	{ MODKEY|SHIFT,              XKB_KEY_d,           spawn,            SHCMD("dunstctl close-all") },
-	{ MODKEY,                    XKB_KEY_v,           spawn,            SHCMD("neovim-anywhere.sh") },
-	{ MODKEY,                    XKB_KEY_semicolon,   spawn,            SHCMD("$HOME/.local/bin/whispering-reply") },
+	{ MODKEY,                    XKB_KEY_v,           spawn,            ACCMD(AccClipboard|AccInput, "neovim-anywhere.sh") },
+	{ MODKEY,                    XKB_KEY_semicolon,   spawn,            ACCMD(AccClipboard|AccInput, "$HOME/.local/bin/whispering-reply") },
 	{ MODKEY,                    XKB_KEY_F2,          spawn,            BACKLIGHT("5%-") },
 	{ MODKEY,                    XKB_KEY_F3,          spawn,            BACKLIGHT("+5%") },
 	{ MODKEY|SHIFT,              XKB_KEY_F2,          spawn,            BACKLIGHT("1%-") },
@@ -228,10 +255,10 @@ static const Key keys[] = {
 	{ CTRL|SHIFT,                XKB_KEY_Escape,      spawn,            SHCMD("foot btop") },
 	{ MODKEY|SHIFT,              XKB_KEY_a,           spawn,            SHCMD("pavucontrol") },
 	{ MODKEY|CTRL,               XKB_KEY_a,           spawn,            SHCMD("switch-audio-output") },
-	{ MODKEY,                    XKB_KEY_o,           spawn,            SHCMD("$HOME/.scripts/web") },
-	{ MODKEY|CTRL,               XKB_KEY_o,           spawn,            SHCMD("$HOME/.scripts/web -b") },
-	{ MODKEY,                    XKB_KEY_a,           spawn,            SHCMD("$HOME/.scripts/todo") },
-	{ MODKEY,                    XKB_KEY_c,           spawn,            SHCMD("chatgpt-dmenu") },
+	{ MODKEY,                    XKB_KEY_o,           spawn,            ACCMD(AccMenu, "$HOME/.scripts/web") },
+	{ MODKEY|CTRL,               XKB_KEY_o,           spawn,            ACCMD(AccMenu, "$HOME/.scripts/web -b") },
+	{ MODKEY,                    XKB_KEY_a,           spawn,            ACCMD(AccMenu, "$HOME/.scripts/todo") },
+	{ MODKEY,                    XKB_KEY_c,           spawn,            ACCMD(AccMenu|AccClipboard, "chatgpt-dmenu") },
 	{ MODKEY,                    XKB_KEY_e,           spawn,            SHCMD("enteauth") },
 	{ MODKEY,                    XKB_KEY_b,           togglebar,        {0} },
 	{ MODKEY,                    XKB_KEY_j,           focusstack,       {.i = +1} },
