@@ -1,3 +1,70 @@
+# dwl - my dwm for Wayland
+
+This is my build of [dwl](https://codeberg.org/dwl/dwl) 0.9. It has the features, the keys and the looks of [my dwm](https://github.com/andre-gonzalez/dwm), and an access check that X11 cannot have. All settings are in `config.h`. The README of dwl follows [below](#dwl---dwm-for-wayland).
+
+## Features
+
+- The dwm bar with a transparent background, blur, and the same status blocks: [dwmblocks-async](https://github.com/andre-gonzalez/dwmblocks-async) writes the text to its standard output (`dwmblocks -0`), and a click on a block runs its command.
+- Hold `Super` to see a hidden bar.
+- Tile, float, monocle and centered master layouts, and gaps with keys.
+- Ultra-wide mode: one lone window does not span the full width of the screen (`patch/ultrawide.c`).
+- Window blur and shadows, from [scenefx](https://github.com/wlrfx/scenefx).
+- `tagallmon`: move all windows to a different monitor.
+- A start list. dwl starts the programs, starts some of them again when they stop, and stops all of them when it exits.
+- No XWayland. All X11 programs on one X server can read each other, so each X11 program gets its own server (`x11-run`, in my NixOS configuration).
+
+## Access check
+
+In X11, each program can read the keyboard, the screen and the clipboard of all others. Wayland does not permit that, but most compositors give the same power back through extra protocols: any program can take a screenshot with `grim`, type with `wtype`, or read the clipboard with `wl-paste`.
+
+This dwl shows a program only the protocols that are safe for every program. The others are in classes, and a program gets a class only when `config.h` says so:
+
+| Class | What it permits |
+|---|---|
+| `AccMenu` | Draw over all windows and take the keyboard (menus, notifications, wallpaper) |
+| `AccScreen` | Read the screen |
+| `AccClipboard` | Read and set the clipboard at any time |
+| `AccInput` | Type, click, and act as an input method |
+| `AccLock` | Lock the session |
+| `AccOutput` | Change the screens: layout, power, colors |
+| `AccIdle` | See when the user is idle |
+| `AccAll` | All of the above |
+
+```c
+/* the start list */
+{ AccScreen|AccMenu, KEEP("xdg-desktop-portal-wlr") },
+/* a key */
+{ MODKEY|SHIFT, XKB_KEY_s, spawn, ACCMD(AccMenu|AccScreen|AccClipboard, "$HOME/.scripts/screenshot") },
+```
+
+How it works (`patch/access.c`):
+
+- dwl starts each command in a new session (`setsid`) and records the session ID. A client gets the access of its session. dwl finds the session through a file descriptor of the client process (`SO_PEERPIDFD`), so a new process cannot take the number of an old one.
+- **The children of a command have the same access.** A script that starts a normal program must start it with `setsid program`.
+- A protocol that is not in the list is hidden. A new protocol of a later wlroots version stays hidden until somebody adds it.
+- The clipboard is part of the core protocol, and a program gets it when its window has the focus. Here it gets it only after a key press or a click in the window. A program that opens a window for a moment cannot read the clipboard.
+
+Consequences:
+
+- `grim`, `slurp`, `wtype`, `wl-paste` and menus do not work from a terminal. Start them with a key, or with the script menu (`Super+Shift+p`).
+- A program in the terminal can copy with OSC 52, but it cannot read the clipboard. Paste with `Ctrl+Shift+V`.
+
+Limits:
+
+- The check stops a program that uses Wayland. It does not stop a program that changes your files: such a program can change `~/.scripts/screenshot` or the shell configuration, and wait. Only a sandbox stops that.
+- When a program asks for the screen through the portal, a menu asks you which screen to share.
+
+## Build
+
+The dependencies are those of dwl, and fcft, tllist, libdrm and [scenefx](https://github.com/wlrfx/scenefx) 0.5. With Nix, the package is `pkgs/dwl.nix` in my NixOS configuration.
+
+```sh
+make
+sudo make install
+```
+
+---
+
 # dwl - dwm for Wayland
 
 Join us on our [Discord server]  
