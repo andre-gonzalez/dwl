@@ -65,7 +65,6 @@ static const Rule rules[] = {
 	{ NULL,                        "web-uberall",        1 << 3,    0,          -1,      0 },
 	{ NULL,                        "code",               1 << 4,    0,          -1,      0 },
 	{ "virt-manager",              NULL,                 1 << 4,    0,          -1,      0 },
-	{ "cursor",                    NULL,                 1 << 4,    0,          -1,      0 },
 	{ "calibre",                   NULL,                 1 << 4,    0,          -1,      0 },
 	{ "draw.io",                   NULL,                 1 << 4,    0,          -1,      0 },
 	{ "databricks",                NULL,                 1 << 4,    0,          -1,      0 },
@@ -80,7 +79,6 @@ static const Rule rules[] = {
 	{ NULL,                        "WhatsApp",           1 << 7,    0,          -1,      0 },
 	{ "DBeaver",                   NULL,                 1 << 7,    0,          -1,      0 },
 	{ "codium",                    NULL,                 1 << 7,    0,          -1,      0 },
-	{ "jetbrains-datagrip",        NULL,                 1 << 7,    0,          -1,      0 },
 	{ "com.onepassword.OnePassword", NULL,               1 << 8,    0,          -1,      0 },
 	{ "AWS VPN Client",            NULL,                 1 << 8,    0,          -1,      0 },
 	/* Only the dashboard; permission popups share the app_id and open on the current tag. */
