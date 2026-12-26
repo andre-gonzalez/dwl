@@ -10,6 +10,12 @@ This is my build of [dwl](https://codeberg.org/dwl/dwl) 0.9. It has the features
 - Ultra-wide mode: one lone window does not span the full width of the screen (`patch/ultrawide.c`).
 - Window blur and shadows, from [scenefx](https://github.com/wlrfx/scenefx).
 - `tagallmon`: move all windows to a different monitor.
+- Fake fullscreen: a program that asks for fullscreen shows its fullscreen view in its tile, and the bar stays visible. Hide the bar with `Super+b`, or set `fakefullscreen` to 0 for the normal behavior.
+- Keymaps: `config.h` has a list of keymaps, and a script selects one by its name (`patch/keymap.c`). The name `capslock` changes the state of Caps Lock.
+
+  ```sh
+  echo qwerty > "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY.keymap"
+  ```
 - `showonrequest`: a window with this rule (Bitwarden) comes to the current tag when it asks for attention. It does not get the keyboard, so a key that you press at this moment does not answer its question.
 - A start list. dwl starts the programs, starts some of them again when they stop, and stops all of them when it exits.
 - No XWayland. All X11 programs on one X server can read each other, so each X11 program gets its own server (`x11-run`, in my NixOS configuration).
@@ -54,6 +60,7 @@ Limits:
 
 - The check stops a program that uses Wayland. It does not stop a program that changes your files: such a program can change `~/.scripts/screenshot` or the shell configuration, and wait. Only a sandbox stops that.
 - When a program asks for the screen through the portal, a menu asks you which screen to share.
+- All programs of the user can select a keymap of `config.h`. They cannot load a different one.
 
 ## Build
 

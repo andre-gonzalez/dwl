@@ -20,8 +20,11 @@ static const int ultrawide_ov              = 320;  /* side margin for a lone til
 static const int ultrawide_minw            = 2560; /* auto-enable at/above this monitor width */
 static const int showbar                   = 1;  /* 0 means no bar */
 static const int topbar                    = 1;  /* 0 means bottom bar */
-static const char *fonts[]                 = {"DejaVu Sans Mono:size=9"};
+/* X11 makes an icon of a different font as small as the text line. fcft does not,
+ * so the icon font has a smaller size here */
+static const char *fonts[]                 = {"DejaVu Sans Mono:size=9", "JetBrainsMono Nerd Font:size=7"};
 static const double fontdpi                = 103.; /* as Xft.dpi in ~/.Xresources */
+static const int fakefullscreen            = 1;  /* 1 means a fullscreen window stays in its tile, and the bar stays visible */
 static const float rootcolor[]             = COLOR(0x000000ff);
 /* This conforms to the xdg-protocol. Set the alpha to zero to restore the old behavior */
 static const float fullscreen_bg[]         = {0.0f, 0.0f, 0.0f, 1.0f}; /* You can also use glsl colors */
@@ -112,10 +115,14 @@ static const MonitorRule monrules[] = {
 };
 
 /* keyboard */
-static const struct xkb_rule_names xkb_rules = {
-	.layout = "us",
-	.variant = "dvorak-intl",
-	.options = "caps:swapescape",
+/* The first keymap is the start keymap. A script selects a keymap by its name,
+ * see patch/keymap.c */
+static const Keymap keymaps[] = {
+	{ "start",  { .layout = "us", .variant = "dvorak-intl", .options = "caps:swapescape" } },
+	/* Alt+Space changes between QWERTY and Dvorak */
+	{ "dvorak", { .layout = "us,us", .variant = ",dvorak",
+	              .options = "caps:swapescape,lv3:rwin_switch,grp:alt_space_toggle" } },
+	{ "qwerty", { .layout = "br", .options = "caps:swapescape,kpdl:dot" } },
 };
 
 static const int repeat_rate = 50;
@@ -196,6 +203,9 @@ static const xkb_keysym_t holdkey = XKB_KEY_Super_L;
  * can open a menu, and the date block copies the date */
 static const Cmd statuscmd = { AccMenu|AccClipboard, (const char *const[]){ "dwmblocks", "-0", NULL } };
 
+/* The font and the colors of the bar */
+#define DMENU "dmenu_run -fn 'DejaVu Sans Mono:size=9' -nb '#000000' -nf '#ffffff' -sb '#495a91' -sf '#eeeeee'"
+
 #define LOCK "$HOME/.scripts/lock"
 
 /* A program that starts again when it stops. The other programs do not */
@@ -229,7 +239,7 @@ static const Cmd startcmds[] = {
 
 static const Key keys[] = {
 	/* modifier                  key                  function          argument */
-	{ MODKEY,                    XKB_KEY_p,           spawn,            ACCMD(AccMenu, "dmenu_run") },
+	{ MODKEY,                    XKB_KEY_p,           spawn,            ACCMD(AccMenu, DMENU) },
 	{ MODKEY|SHIFT,              XKB_KEY_p,           spawn,            ACCMD(AccAll, "$HOME/.scripts/run-script") },
 	{ MODKEY|CTRL,               XKB_KEY_p,           spawn,            ACCMD(AccMenu, "$HOME/.scripts/open-file") },
 	{ MODKEY|SHIFT,              XKB_KEY_v,           spawn,            ACCMD(AccMenu|AccClipboard, "$HOME/.scripts/clipboard-menu") },
