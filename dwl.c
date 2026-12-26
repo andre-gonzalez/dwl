@@ -1793,6 +1793,11 @@ destroykeyboardgroup(struct wl_listener *listener, void *data)
 	wl_list_remove(&group->modifiers.link);
 	wl_list_remove(&group->destroy.link);
 	wlr_keyboard_group_destroy(group->wlr_group);
+	/* A virtual keyboard (wtype) stopped. Without this the seat has no keyboard
+	 * until the next key press, and a program that starts in that time gets the
+	 * focus without a keymap. Helium crashes then. */
+	if (group != kb_group)
+		wlr_seat_set_keyboard(seat, &kb_group->wlr_group->keyboard);
 	free(group);
 }
 
