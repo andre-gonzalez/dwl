@@ -32,6 +32,7 @@ static void stopchildren(void);
 static int statusin(int fd, unsigned int mask, void *data);
 static int statussigat(Monitor *m, int x);
 static void tagallmon(const Arg *arg);
+static void showonrequest(Client *c);
 static void togglegaps(const Arg *arg);
 static void toggleultrawide(const Arg *arg);
 static void userinput(struct wlr_surface *s);

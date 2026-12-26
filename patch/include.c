@@ -5,4 +5,5 @@
 #include "holdbar.c"
 #include "status.c"
 #include "tagallmon.c"
+#include "showonrequest.c"
 #include "ultrawide.c"

@@ -198,6 +198,7 @@ typedef struct {
 	unsigned int bw;
 	uint32_t tags;
 	int isfloating, isurgent, isfullscreen;
+	int showonrequest;
 } Client;
 
 typedef struct {
@@ -318,6 +319,7 @@ typedef struct {
 	uint32_t tags;
 	int isfloating;
 	int monitor;
+	int showonrequest;
 } Rule;
 
 typedef struct {
@@ -639,6 +641,7 @@ applyrules(Client *c)
 		if ((!r->title || strstr(title, r->title))
 				&& (!r->id || strstr(appid, r->id))) {
 			c->isfloating = r->isfloating;
+			c->showonrequest = r->showonrequest;
 			newtags |= r->tags;
 			i = 0;
 			wl_list_for_each(m, &mons, link) {
@@ -3652,6 +3655,10 @@ urgent(struct wl_listener *listener, void *data)
 	toplevel_from_wlr_surface(event->surface, &c, NULL);
 	if (!c || c == focustop(selmon))
 		return;
+	if (c->showonrequest && client_surface(c)->mapped) {
+		showonrequest(c);
+		return;
+	}
 
 	c->isurgent = 1;
 	drawbars();

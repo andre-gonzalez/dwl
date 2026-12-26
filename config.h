@@ -53,39 +53,41 @@ static int log_level = WLR_ERROR;
 /* An app_id or a title matches when it contains the text of the rule. The last
  * rule that matches sets isfloating. `lswt` shows the app_id and the title. */
 static const Rule rules[] = {
-	/* app_id                      title                 tags mask  isfloating  monitor */
-	{ NULL,                        "pessoal",            1 << 0,    0,          -1 },
-	{ "slack",                     NULL,                 1 << 1,    0,          -1 },
-	{ NULL,                        "terminal",           1 << 2,    0,          -1 },
-	{ "libreoffice",               NULL,                 1 << 2,    0,          -1 },
-	{ "zen",                       NULL,                 1 << 3,    0,          -1 },
-	{ NULL,                        "web-uberall",        1 << 3,    0,          -1 },
-	{ NULL,                        "code",               1 << 4,    0,          -1 },
-	{ "virt-manager",              NULL,                 1 << 4,    0,          -1 },
-	{ "cursor",                    NULL,                 1 << 4,    0,          -1 },
-	{ "calibre",                   NULL,                 1 << 4,    0,          -1 },
-	{ "draw.io",                   NULL,                 1 << 4,    0,          -1 },
-	{ "databricks",                NULL,                 1 << 4,    0,          -1 },
-	{ "anki",                      NULL,                 1 << 5,    0,          -1 },
-	{ NULL,                        "call",               1 << 5,    0,          -1 },
-	{ "DesktopEditors",            NULL,                 1 << 5,    0,          -1 },
-	{ "firefox",                   NULL,                 1 << 5,    0,          -1 },
-	{ "meet.google.com",           NULL,                 1 << 5,    0,          -1 },
-	{ NULL,                        "Google Meet",        1 << 5,    0,          -1 },
-	{ NULL,                        "Meet",               1 << 5,    0,          -1 },
-	{ "spotify",                   NULL,                 1 << 6,    0,          -1 },
-	{ NULL,                        "WhatsApp",           1 << 7,    0,          -1 },
-	{ "DBeaver",                   NULL,                 1 << 7,    0,          -1 },
-	{ "codium",                    NULL,                 1 << 7,    0,          -1 },
-	{ "jetbrains-datagrip",        NULL,                 1 << 7,    0,          -1 },
-	{ "com.onepassword.OnePassword", NULL,               1 << 8,    0,          -1 },
-	{ "AWS VPN Client",            NULL,                 1 << 8,    0,          -1 },
+	/* app_id                      title                 tags mask  isfloating  monitor  showonrequest */
+	{ NULL,                        "pessoal",            1 << 0,    0,          -1,      0 },
+	{ "slack",                     NULL,                 1 << 1,    0,          -1,      0 },
+	{ NULL,                        "terminal",           1 << 2,    0,          -1,      0 },
+	{ "libreoffice",               NULL,                 1 << 2,    0,          -1,      0 },
+	{ "zen",                       NULL,                 1 << 3,    0,          -1,      0 },
+	{ NULL,                        "web-uberall",        1 << 3,    0,          -1,      0 },
+	{ NULL,                        "code",               1 << 4,    0,          -1,      0 },
+	{ "virt-manager",              NULL,                 1 << 4,    0,          -1,      0 },
+	{ "cursor",                    NULL,                 1 << 4,    0,          -1,      0 },
+	{ "calibre",                   NULL,                 1 << 4,    0,          -1,      0 },
+	{ "draw.io",                   NULL,                 1 << 4,    0,          -1,      0 },
+	{ "databricks",                NULL,                 1 << 4,    0,          -1,      0 },
+	{ "anki",                      NULL,                 1 << 5,    0,          -1,      0 },
+	{ NULL,                        "call",               1 << 5,    0,          -1,      0 },
+	{ "DesktopEditors",            NULL,                 1 << 5,    0,          -1,      0 },
+	{ "firefox",                   NULL,                 1 << 5,    0,          -1,      0 },
+	{ "meet.google.com",           NULL,                 1 << 5,    0,          -1,      0 },
+	{ NULL,                        "Google Meet",        1 << 5,    0,          -1,      0 },
+	{ NULL,                        "Meet",               1 << 5,    0,          -1,      0 },
+	{ "spotify",                   NULL,                 1 << 6,    0,          -1,      0 },
+	{ NULL,                        "WhatsApp",           1 << 7,    0,          -1,      0 },
+	{ "DBeaver",                   NULL,                 1 << 7,    0,          -1,      0 },
+	{ "codium",                    NULL,                 1 << 7,    0,          -1,      0 },
+	{ "jetbrains-datagrip",        NULL,                 1 << 7,    0,          -1,      0 },
+	{ "com.onepassword.OnePassword", NULL,               1 << 8,    0,          -1,      0 },
+	{ "AWS VPN Client",            NULL,                 1 << 8,    0,          -1,      0 },
 	/* Only the dashboard; permission popups share the app_id and open on the current tag. */
-	{ NULL,                        "OpenSnitch Network Statistics", 1 << 8, 0,  -1 },
-	{ NULL,                        "Bitwarden",          1 << 8,    0,          -1 },
+	{ NULL,                        "OpenSnitch Network Statistics", 1 << 8, 0,  -1,      0 },
+	/* The desktop app. An SSH request waits only 60 seconds for an answer, so the
+	 * window opens on the current tag, and a request moves it there again. */
+	{ "itwarden",                  NULL,                 0,         1,          -1,      1 },
 	/* ~/.scripts/neovim-anywhere.sh: scratch nvim buffer, floats centered on the
 	 * current tag. Keep last, so a stray title match can't unfloat it. */
-	{ "neovim-anywhere",           NULL,                 0,         1,          -1 },
+	{ "neovim-anywhere",           NULL,                 0,         1,          -1,      0 },
 };
 
 /* layout(s) */
