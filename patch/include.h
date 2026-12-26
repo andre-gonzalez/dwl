@@ -3,6 +3,7 @@ static void autostart(void);
 static void centeredmaster(Monitor *m);
 static void clientcreated(struct wl_listener *listener, void *data);
 static void clientdestroyed(struct wl_listener *listener, void *data);
+static struct xkb_keymap *createkeymap(const struct xkb_rule_names *names);
 static void defaultgaps(const Arg *arg);
 static uint32_t bordercolor(Client *c, int scheme);
 static unsigned int borderwidth(Client *c);
@@ -27,8 +28,10 @@ static void setselection(struct wlr_data_source *sel, struct wlr_primary_selecti
 static void setsmartov(Monitor *m);
 static void setupaccess(void);
 static void sigstatusbar(const Arg *arg);
+static void startkeymap(void);
 static void startstatus(void);
 static void stopchildren(void);
+static void stopkeymap(void);
 static int statusin(int fd, unsigned int mask, void *data);
 static int statussigat(Monitor *m, int x);
 static void tagallmon(const Arg *arg);

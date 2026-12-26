@@ -3,6 +3,7 @@
 #include "centeredmaster.c"
 #include "border.c"
 #include "holdbar.c"
+#include "keymap.c"
 #include "status.c"
 #include "tagallmon.c"
 #include "showonrequest.c"

@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <sys/prctl.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -198,6 +199,7 @@ typedef struct {
 	unsigned int bw;
 	uint32_t tags;
 	int isfloating, isurgent, isfullscreen;
+	int isfakefullscreen; /* the program shows its fullscreen view in its tile */
 	int showonrequest;
 } Client;
 
@@ -220,6 +222,11 @@ typedef struct {
 	struct wl_listener key;
 	struct wl_listener destroy;
 } KeyboardGroup;
+
+typedef struct {
+	const char *name;
+	struct xkb_rule_names rules;
+} Keymap;
 
 typedef struct {
 	/* Must keep this field first */
@@ -1047,6 +1054,7 @@ cleanup(void)
 #endif
 	wl_display_destroy_clients(dpy);
 	stopchildren();
+	stopkeymap();
 	wlr_xcursor_manager_destroy(cursor_mgr);
 
 	destroykeyboardgroup(&kb_group->destroy, NULL);
@@ -1313,21 +1321,17 @@ KeyboardGroup *
 createkeyboardgroup(void)
 {
 	KeyboardGroup *group = ecalloc(1, sizeof(*group));
-	struct xkb_context *context;
 	struct xkb_keymap *keymap;
 
 	group->wlr_group = wlr_keyboard_group_create();
 	group->wlr_group->data = group;
 
-	/* Prepare an XKB keymap and assign it to the keyboard group. */
-	context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
-	if (!(keymap = xkb_keymap_new_from_names(context, &xkb_rules,
-				XKB_KEYMAP_COMPILE_NO_FLAGS)))
+	/* Assign the first keymap to the keyboard group. */
+	if (!(keymap = createkeymap(&keymaps[0].rules)))
 		die("failed to compile keymap");
 
 	wlr_keyboard_set_keymap(&group->wlr_group->keyboard, keymap);
 	xkb_keymap_unref(keymap);
-	xkb_context_unref(context);
 
 	wlr_keyboard_set_repeat_info(&group->wlr_group->keyboard, repeat_rate, repeat_delay);
 
@@ -2791,6 +2795,7 @@ run(char *startup_cmd)
 	if (!socket)
 		die("startup: display_add_socket_auto");
 	setenv("WAYLAND_DISPLAY", socket, 1);
+	startkeymap();
 
 	/* Start the backend. This will enumerate outputs and inputs, become the DRM
 	 * master, etc */
@@ -2887,11 +2892,16 @@ setfloating(Client *c, int floating)
 void
 setfullscreen(Client *c, int fullscreen)
 {
-	c->isfullscreen = fullscreen;
+	c->isfakefullscreen = fullscreen && fakefullscreen;
+	c->isfullscreen = fullscreen && !fakefullscreen;
 	if (!c->mon || !client_surface(c)->mapped)
 		return;
-	c->bw = fullscreen ? 0 : borderpx;
 	client_set_fullscreen(c, fullscreen);
+	if (fakefullscreen) {
+		arrange(c->mon);
+		return;
+	}
+	c->bw = fullscreen ? 0 : borderpx;
 	wlr_scene_node_reparent(&c->scene->node, layers[c->isfullscreen
 			? LyrFS : c->isfloating ? LyrFloat : LyrTile]);
 
@@ -2953,7 +2963,8 @@ setmon(Client *c, Monitor *m, uint32_t newtags)
 		/* Make sure window actually overlaps with the monitor */
 		resize(c, c->geom, 0);
 		c->tags = newtags ? newtags : m->tagset[m->seltags]; /* assign tags of target monitor */
-		setfullscreen(c, c->isfullscreen); /* This will call arrange(c->mon) */
+		/* This will call arrange(c->mon) */
+		setfullscreen(c, c->isfullscreen || c->isfakefullscreen);
 		setfloating(c, c->isfloating);
 	}
 	focusclient(focustop(selmon), 1);
@@ -3353,7 +3364,7 @@ togglefullscreen(const Arg *arg)
 {
 	Client *sel = focustop(selmon);
 	if (sel)
-		setfullscreen(sel, !sel->isfullscreen);
+		setfullscreen(sel, !sel->isfullscreen && !sel->isfakefullscreen);
 }
 
 void
