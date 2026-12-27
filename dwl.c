@@ -1699,6 +1699,9 @@ destroylock(SessionLock *lock, int unlock)
 
 	focusclient(focustop(selmon), 0);
 	motionnotify(0, NULL, 0, 0, 0, 0);
+	/* A finger can unlock without a key: turn the screens on again, and start
+	 * the time of the idle lock again. */
+	wlr_idle_notifier_v1_notify_activity(idle_notifier, seat);
 
 destroy:
 	wl_list_remove(&lock->new_surface.link);
