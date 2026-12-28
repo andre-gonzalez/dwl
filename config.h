@@ -284,6 +284,8 @@ static const Key keys[] = {
 	{ MODKEY|CTRL,               XKB_KEY_o,           spawn,            ACCMD(AccMenu, "$HOME/.scripts/web -b") },
 	{ MODKEY,                    XKB_KEY_a,           spawn,            ACCMD(AccMenu, "$HOME/.scripts/todo") },
 	{ MODKEY,                    XKB_KEY_c,           spawn,            ACCMD(AccMenu|AccClipboard, "chatgpt-dmenu") },
+	{ MODKEY,                    XKB_KEY_r,           spawn,            ACCMD(AccClipboard, "$HOME/.scripts/read-it-later") },
+	{ MODKEY|SHIFT,              XKB_KEY_r,           spawn,            ACCMD(AccClipboard, "$HOME/.scripts/watch-it-later") },
 	{ MODKEY,                    XKB_KEY_e,           spawn,            SHCMD("enteauth") },
 	{ MODKEY,                    XKB_KEY_b,           togglebar,        {0} },
 	{ MODKEY,                    XKB_KEY_j,           focusstack,       {.i = +1} },
