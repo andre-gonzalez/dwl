@@ -76,6 +76,7 @@ static const Rule rules[] = {
 	{ NULL,                        "Google Meet",        1 << 5,    0,          -1,      0 },
 	{ NULL,                        "Meet",               1 << 5,    0,          -1,      0 },
 	{ "spotify",                   NULL,                 1 << 6,    0,          -1,      0 },
+	{ "audiobookshelf",            NULL,                 1 << 6,    0,          -1,      0 },
 	{ NULL,                        "WhatsApp",           1 << 7,    0,          -1,      0 },
 	{ "DBeaver",                   NULL,                 1 << 7,    0,          -1,      0 },
 	{ "codium",                    NULL,                 1 << 7,    0,          -1,      0 },
